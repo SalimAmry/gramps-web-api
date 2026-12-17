@@ -200,6 +200,25 @@ class Transaction(Base):
         }
 
 
+class Review(Base):
+    """A tree owner's review of a transaction made by another user.
+
+    Transactions without a review are listed for review (see
+    `DbUndoSQLWeb.get_transactions` with ``unreviewed``). ``outcome`` is
+    ``"approved"`` if the owner kept the change or ``"undone"`` if they
+    reverted it.
+    """
+
+    __tablename__ = "reviews"
+
+    transaction_id = mapped_column(
+        Integer, ForeignKey("transactions.id"), primary_key=True
+    )
+    user_id = mapped_column(Text)
+    outcome = mapped_column(Text)
+    timestamp = mapped_column(BigInteger)
+
+
 def _covering_transaction_id():
     """Correlated subquery selecting the transaction covering a change row.
 
@@ -723,11 +742,13 @@ class DbUndoSQLWeb(DbUndoSQL):
         before_id: int | None = None,
         after_id: int | None = None,
         user_ids: list[str] | None = None,
+        unreviewed: bool = False,
     ):
         """Build the base query for this tree's transactions.
 
         `user_ids` keeps only transactions by these users; an empty list
-        matches nothing.
+        matches nothing. `unreviewed` keeps only transactions that have no
+        review and are not themselves an undo.
         """
         query = (
             session.query(Transaction)
@@ -744,6 +765,15 @@ class DbUndoSQLWeb(DbUndoSQL):
             query = query.filter(Transaction.id > after_id)
         if user_ids is not None:
             query = query.filter(Connection.user_id.in_(user_ids))
+        if unreviewed:
+            reviewed = (
+                select(Review.transaction_id)
+                .where(Review.transaction_id == Transaction.id)
+                .exists()
+            )
+            query = query.filter(~reviewed).filter(
+                or_(Transaction.undo.is_(None), Transaction.undo == 0)
+            )
         return query
 
     def get_transactions_state(
@@ -753,6 +783,7 @@ class DbUndoSQLWeb(DbUndoSQL):
         before_id: int | None = None,
         after_id: int | None = None,
         user_ids: list[str] | None = None,
+        unreviewed: bool = False,
     ) -> tuple[int | None, int]:
         """Get the highest transaction ID and the number of transactions.
 
@@ -767,6 +798,7 @@ class DbUndoSQLWeb(DbUndoSQL):
                 before_id=before_id,
                 after_id=after_id,
                 user_ids=user_ids,
+                unreviewed=unreviewed,
             )
             return query.with_entities(
                 func.max(Transaction.id), func.count(Transaction.id)
@@ -785,6 +817,7 @@ class DbUndoSQLWeb(DbUndoSQL):
         after_id: int | None = None,
         user_ids: list[str] | None = None,
         known_count: int | None = None,
+        unreviewed: bool = False,
     ) -> tuple[list[dict[str, Any]], int]:
         """Get transactions as a JSONifiable list.
 
@@ -799,6 +832,7 @@ class DbUndoSQLWeb(DbUndoSQL):
                 before_id=before_id,
                 after_id=after_id,
                 user_ids=user_ids,
+                unreviewed=unreviewed,
             )
             count = query.count() if known_count is None else known_count
             if ascending:
@@ -813,6 +847,48 @@ class DbUndoSQLWeb(DbUndoSQL):
                 transaction._to_dict(changes[transaction.id])
                 for transaction in transactions
             ], count
+
+    def get_reviews_state(self) -> tuple[int | None, int]:
+        """Get the highest review timestamp and the number of reviews in this
+        tree, which together change whenever a review is added."""
+        with self.session_scope() as session:
+            return (
+                session.query(func.max(Review.timestamp), func.count())
+                .join(Transaction, Transaction.id == Review.transaction_id)
+                .join(Transaction.connection)
+                .filter(Connection.tree_id == self.tree_id)
+                .one()
+            )
+
+    def set_reviews(
+        self, transaction_ids: list[int], user_id: str, outcome: str
+    ) -> list[int]:
+        """Record the review of transactions of this tree.
+
+        Returns the IDs that were recorded: IDs of other trees, unknown IDs
+        and transactions that were already reviewed are skipped.
+        """
+        with self.session_scope() as session:
+            ids = [
+                transaction_id
+                for (transaction_id,) in self._transactions_query(
+                    session, unreviewed=True
+                )
+                .filter(Transaction.id.in_(set(transaction_ids)))
+                .with_entities(Transaction.id)
+                .all()
+            ]
+            timestamp = time_ns()
+            for transaction_id in ids:
+                session.add(
+                    Review(
+                        transaction_id=transaction_id,
+                        user_id=user_id,
+                        outcome=outcome,
+                        timestamp=timestamp,
+                    )
+                )
+            return sorted(ids)
 
     def get_transaction(
         self,

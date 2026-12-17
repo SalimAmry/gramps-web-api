@@ -66,6 +66,7 @@ from .resources.facts import FactsResource
 from .resources.families import FamiliesResource, FamilyResource
 from .resources.file import MediaFileResource
 from .resources.filters import FilterResource, FiltersResource, FiltersResources
+from .resources.reviews import ReviewsResource
 from .resources.history import (
     ObjectHistoryResource,
     TransactionHistoryResource,
@@ -315,6 +316,12 @@ register_endpt(
     TransactionUndoResource,
     "/transactions/history/<int:transaction_id>/undo",
     "transaction_undo",
+    tags=["Transactions"],
+)
+register_endpt(
+    ReviewsResource,
+    "/transactions/reviews/",
+    "transaction_reviews",
     tags=["Transactions"],
 )
 register_endpt(
