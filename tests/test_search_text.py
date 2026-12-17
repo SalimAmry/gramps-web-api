@@ -218,3 +218,30 @@ def test_name_string():
     surname.set_prefix("von")
     name.add_surname(surname)
     assert _words(name_string(name)) == {"john", "von", "smith"}
+
+
+@pytest.mark.parametrize(
+    "text, tokens",
+    [
+        # vowel marks are not letters and must not split a word
+        ("مُحَمَّد", ["محمد"]),
+        ("أَحْمَد بن سالم", ["احمد", "بن", "سالم"]),
+        # variant letters are unified
+        ("أحمد", ["احمد"]),
+        ("إبراهيم", ["ابراهيم"]),
+        ("آمنة", ["امنه"]),
+        ("مصطفى", ["مصطفي"]),
+        # tatweel (kashida) is decoration
+        ("عبـــدالله", ["عبدالله"]),
+        # other scripts are unchanged
+        ("Müller", ["müller"]),
+    ],
+)
+def test_tokenize_arabic(text, tokens):
+    assert tokenize(text) == tokens
+
+
+def test_tokenize_arabic_spellings_match():
+    """Common spellings of the same Arabic name give the same tokens."""
+    assert tokenize("فاطمة الزَّهراء") == tokenize("فاطمه الزهراء")
+    assert tokenize("أسامة") == tokenize("اسامه") == tokenize("أُسَامَة")

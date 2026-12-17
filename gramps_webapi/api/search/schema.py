@@ -38,7 +38,7 @@ from sqlalchemy import event
 from ...util import pin_postgres_driver
 
 # increase after any change of what is indexed or of the tables
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _engines: dict[str, sa.Engine] = {}
 _lock = threading.Lock()

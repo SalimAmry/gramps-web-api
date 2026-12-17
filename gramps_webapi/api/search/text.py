@@ -57,15 +57,40 @@ REF_PARTICIPANT = "participant"  # person or family -> event
 # runs of letters and digits; everything else separates tokens
 _TOKEN = re.compile(r"[^\W_]+")
 
+# Arabic vowel and Quranic marks and the tatweel. Unlike Latin accents they
+# are written as separate characters that are not letters, so without
+# removing them "مُحَمَّد" would be split into single letters.
+_ARABIC_MARKS = re.compile("[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed]")
+# Arabic letters that are often written interchangeably (the same
+# normalization as Lucene's ArabicNormalizer): forms of alef, alef maqsura
+# and ya, ta marbuta and ha
+_ARABIC_LETTERS = str.maketrans(
+    {
+        "\u0622": "\u0627",  # آ -> ا
+        "\u0623": "\u0627",  # أ -> ا
+        "\u0625": "\u0627",  # إ -> ا
+        "\u0671": "\u0627",  # ٱ -> ا
+        "\u0649": "\u064a",  # ى -> ي
+        "\u0629": "\u0647",  # ة -> ه
+    }
+)
+
+
+def normalize_arabic(string: str) -> str:
+    """Return Arabic text without vowel marks and with variant letters unified,
+    so that e.g. "أحمد", "احمد" and "أَحْمَد" are the same word."""
+    return _ARABIC_MARKS.sub("", string).translate(_ARABIC_LETTERS)
+
 
 def tokenize(string: str) -> list[str]:
     """Split text into lowercase tokens.
 
     Indexed text and queries are tokenized here rather than by the database,
     so that SQLite and PostgreSQL agree: PostgreSQL's parser would otherwise
-    keep e.g. `scanned_microfilm.png` as one token.
+    keep e.g. `scanned_microfilm.png` as one token. Arabic text is normalized
+    first (see `normalize_arabic`).
     """
-    return _TOKEN.findall(string.lower())
+    return _TOKEN.findall(normalize_arabic(string.lower()))
 
 
 @dataclass
