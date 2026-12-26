@@ -148,9 +148,7 @@ class FamilyData(_Data):
     children: list[str] | None = Field(
         default=None, description="Gramps IDs of children to add"
     )
-    relationship: Literal["Married", "Unmarried", "Civil Union", "Unknown"] | None = (
-        None
-    )
+    relationship: Literal["Married", "Unmarried", "Unknown"] | None = None
     marriage: Fact | None = None
     events: list[OtherEvent] | None = Field(
         default=None, description="other events to add, e.g. 'Divorce'"

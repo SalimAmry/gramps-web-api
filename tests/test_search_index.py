@@ -104,7 +104,7 @@ def test_parse_query():
 
 
 def test_parse_query_translated_types():
-    translations = {"Baptism": "Taufe", "Civil Union": "Lebenspartnerschaft"}
+    translations = {"Baptism": "Taufe", "Unmarried": "Unverheiratet"}
     types = type_names(lambda string: translations.get(string, string))
     word = lambda *tokens: Term(tokens)  # noqa: E731
     assert parse_query("Taufe Müller", types) == [
@@ -114,8 +114,8 @@ def test_parse_query_translated_types():
     assert parse_query("tauf*", types) == [
         (Term(("tauf",), prefix=True), word("baptism"))
     ]
-    assert parse_query("Lebenspartnerschaft", types) == [
-        (word("lebenspartnerschaft"), word("civil", "union"))
+    assert parse_query("Unverheiratet", types) == [
+        (word("unverheiratet"), word("unmarried"))
     ]
     # a word within a translated name, like within indexed text
     types = type_names(

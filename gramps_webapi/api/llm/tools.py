@@ -977,7 +977,7 @@ def filter_families(
     Query fields of a family: father and mother (the two partners, people with
     the fields of filter_people, e.g. father.surname, mother.birth.date.sortval),
     type (type.value: FamilyRelType.MARRIED, FamilyRelType.UNMARRIED,
-    FamilyRelType.CIVIL_UNION, FamilyRelType.UNKNOWN). Collections for
+    FamilyRelType.UNKNOWN). Collections for
     any()/len(): children (people), events (e.g. the marriage).
 
     Query examples:

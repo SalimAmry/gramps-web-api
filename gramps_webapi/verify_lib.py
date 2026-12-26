@@ -1114,7 +1114,7 @@ class SameSexFamily(FamilyRule):
         return same_sex and not unknown_sex
 
     def get_message(self):
-        return _("Same sex marriage")
+        return _("Father and mother have the same gender")
 
 
 class FemaleHusband(FamilyRule):

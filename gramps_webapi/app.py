@@ -66,6 +66,7 @@ from .auth import user_db
 from .auth.oidc import init_oidc
 from .config import DefaultConfig, JWTConfig
 from .const import API_PREFIX, ENV_CONFIG_FILE, VERSION
+from .family_tweaks import apply_family_tweaks
 from .future_gramps import apply_patches as apply_future_gramps_patches
 from .sentry import init_sentry
 from .single_tree import init_single_tree
@@ -90,6 +91,7 @@ def deprecated_config_from_env(app):
 def create_app(config: Optional[Dict[str, Any]] = None, config_from_env: bool = True):
     """Flask application factory."""
     apply_future_gramps_patches()
+    apply_family_tweaks()
     set_gramps_resources_env()
 
     app = Flask(__name__)
